@@ -1,0 +1,94 @@
+managed implementation in class zbp_i_travel_demo unique;
+strict ( 2 );
+with draft;
+
+define behavior for ZI_TRAVEL_DEMO alias Travel
+persistent table ztravel_demo
+draft table ztravel_demo_d
+lock master
+total etag LastChangedAt
+authorization master ( global, instance )
+etag master LocalLastChangedAt
+{
+  /* Standart CRUD Operasyonları */
+  create;
+  update;
+  delete;
+
+  /* Alan Kontrolleri (Field Control) */
+  field ( numbering : managed, readonly ) TravelUUID;
+  field ( readonly )
+    TravelID,
+    OverallStatus,
+    TotalPrice,
+    LocalCreatedBy,
+    LocalCreatedAt,
+    LocalLastChangedBy,
+    LocalLastChangedAt,
+    LastChangedAt;
+
+  field ( mandatory )
+    AgencyID,
+    CustomerID,
+    BeginDate,
+    EndDate,
+    CurrencyCode;
+
+  /* İş Mantığı Aksiyonları (Actions) */
+  action ( features : instance ) acceptTravel result [1] $self;
+  action ( features : instance ) rejectTravel result [1] $self;
+  action ( features : instance ) deductDiscount parameter ZA_DISCOUNT_PARAM result [1] $self;
+
+  /* Sadece dahili (EML) çağrılabilen aksiyon */
+  internal action recalcTotalPrice;
+
+  /* Otomatik Hesaplamalar (Determinations) */
+  determination setInitialStatus    on modify { create; }
+  determination calculateTotalPrice on modify { create; field BookingFee, CurrencyCode; }
+  determination setTravelNumber     on save   { create; }
+
+  /* Veri Doğrulamaları (Validations) */
+  validation validateCustomer on save { create; field CustomerID; }
+  validation validateDates    on save { create; field BeginDate, EndDate; }
+
+  /* Yan Etkiler (Side Effects - Fiori Elements UI Otomatik Yenileme) */
+  side effects
+  {
+    field BookingFee affects field TotalPrice;
+    action deductDiscount affects $self;
+  }
+
+  /* Draft Yaşam Döngüsü Aksiyonları */
+  draft action Edit;
+  draft action Activate optimized;
+  draft action Discard;
+  draft action Resume;
+
+  /* Draft -> Active geçişi öncesi çalışacak doğrulamalar */
+  draft determine action Prepare
+  {
+    validation validateCustomer;
+    validation validateDates;
+  }
+
+  /* CDS Alanları <-> Veritabanı Tablosu Eşleştirmesi */
+  mapping for ztravel_demo
+  {
+    TravelUUID         = travel_uuid;
+    TravelID           = travel_id;
+    AgencyID           = agency_id;
+    CustomerID         = customer_id;
+    BeginDate          = begin_date;
+    EndDate            = end_date;
+    BookingFee         = booking_fee;
+    TotalPrice         = total_price;
+    CurrencyCode       = currency_code;
+    Description        = description;
+    OverallStatus      = overall_status;
+    LocalCreatedBy     = local_created_by;
+    LocalCreatedAt     = local_created_at;
+    LocalLastChangedBy = local_last_changed_by;
+    LocalLastChangedAt = local_last_changed_at;
+    LastChangedAt      = last_changed_at;
+  }
+}
